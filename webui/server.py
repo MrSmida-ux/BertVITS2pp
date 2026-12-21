@@ -128,11 +128,12 @@ def create_app(settings: Settings, workspace: Path) -> FastAPI:
     return app
 
 
-def main(host="127.0.0.1", port=7860, workspace="workspace", token=None, bert_model_path=None):
+def main(host="127.0.0.1", port=7860, workspace="workspace", token=None, bert_model_path=None, *,
+         listener=None, cuda_devices=None):
     import uvicorn
 
     os.environ.setdefault("CUDA_DEVICE_ORDER", "PCI_BUS_ID")  # match nvidia-smi indices
-    settings = Settings(host=host, port=port, token=token, bert_model_path=bert_model_path)
+    settings = Settings(host=host, port=port, token=token, bert_model_path=bert_model_path, cuda_devices=cuda_devices)
     if settings.public and not settings.token:
         settings.token = secrets.token_urlsafe(18)
     root = Path(workspace).expanduser().resolve()
@@ -163,4 +164,5 @@ def main(host="127.0.0.1", port=7860, workspace="workspace", token=None, bert_mo
         print(f"  Access token: {settings.token}\n  (open http://{shown}:{port}/?token={settings.token})")
     print(f"  Workspace: {ctx.workspace.root}\n")
     # Bound the graceful shutdown so open SSE streams cannot delay killing training subprocesses.
-    uvicorn.run(app, host=host, port=port, log_level="warning", timeout_graceful_shutdown=3)
+    config = uvicorn.Config(app, host=host, port=port, log_level="warning", timeout_graceful_shutdown=3)
+    uvicorn.Server(config).run(sockets=[listener] if listener is not None else None)

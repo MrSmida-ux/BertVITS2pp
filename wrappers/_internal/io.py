@@ -1,6 +1,7 @@
 """Shared file, audio and bounded prefetch operations."""
 
 import json
+import os
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
@@ -33,6 +34,23 @@ def model_directory(path, repository):
 
         snapshot_download(repository, local_dir=directory)
     return directory
+
+
+def register_bundled_ffmpeg():
+    """Make the bundled FFmpeg DLLs resolvable for torchcodec on Windows.
+
+    Python 3.8+ does not search PATH for DLL dependencies of libraries loaded with
+    ctypes.CDLL(full_path), so adding runtime/ffmpeg/bin to PATH in launch.py is not
+    enough: the directory must be registered with os.add_dll_directory as well.
+    """
+    if os.name != "nt":
+        return
+    ffmpeg = Path(__file__).resolve().parents[2] / "runtime" / "ffmpeg" / "bin"
+    if ffmpeg.is_dir():
+        os.add_dll_directory(str(ffmpeg))
+
+
+register_bundled_ffmpeg()
 
 
 def load_audio(source):

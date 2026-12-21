@@ -66,6 +66,7 @@ class Settings:
     bert_model_path: str | None = None
     python: str = sys.executable
     repo_root: Path = field(default_factory=lambda: Path(__file__).resolve().parent.parent)
+    cuda_devices: list[int] | None = None
 
     @property
     def public(self) -> bool:

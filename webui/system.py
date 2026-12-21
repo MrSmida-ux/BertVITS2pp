@@ -15,12 +15,8 @@ router = APIRouter(prefix="/api/system")
 _gpu_cache: tuple[float, list] = (0.0, [])
 
 
-def gpus() -> list[dict]:
+def _nvidia_gpus() -> list[dict]:
     """Device memory from nvidia-smi (avoids creating a CUDA context on every GPU)."""
-    global _gpu_cache
-    stamp, value = _gpu_cache
-    if time.monotonic() - stamp < 2:
-        return value
     result = []
     try:
         out = subprocess.run(
@@ -30,10 +26,45 @@ def gpus() -> list[dict]:
         ).stdout
         for line in out.strip().splitlines():
             index, name, used, total, util = [part.strip() for part in line.split(",")]
+            if ctx.settings.cuda_devices is not None and int(index) not in ctx.settings.cuda_devices:
+                continue
             result.append(dict(index=int(index), name=name, used=int(used) * 2**20, total=int(total) * 2**20,
                                util=int(util) if util.isdigit() else None))
     except (OSError, subprocess.SubprocessError, ValueError):
         result = []
+    return result
+
+
+def _rocm_gpus() -> list[dict]:
+    """Device memory via the ROCm PyTorch build (nvidia-smi does not exist on AMD GPUs)."""
+    import torch
+
+    if not torch.cuda.is_available():
+        return []
+    result = []
+    for index in range(torch.cuda.device_count()):
+        if ctx.settings.cuda_devices is not None and index not in ctx.settings.cuda_devices:
+            continue
+        used = total = 0
+        try:
+            free, total = torch.cuda.mem_get_info(index)
+            used = total - free
+        except Exception:  # noqa: BLE001
+            pass
+        result.append(dict(index=index, name=torch.cuda.get_device_name(index), used=int(used), total=int(total),
+                           util=None))
+    return result
+
+
+def gpus() -> list[dict]:
+    """Device memory; uses the ROCm/HIP runtime on AMD builds and nvidia-smi otherwise."""
+    global _gpu_cache
+    stamp, value = _gpu_cache
+    if time.monotonic() - stamp < 2:
+        return value
+    import torch
+
+    result = _rocm_gpus() if torch.version.hip is not None else _nvidia_gpus()
     _gpu_cache = (time.monotonic(), result)
     return result
 
@@ -63,8 +94,11 @@ def environment() -> dict:
         ffmpeg["error"] = "ffmpeg not found in PATH"
     import torch
 
-    cuda = dict(ok=torch.cuda.is_available(), version=torch.version.cuda, torch=torch.__version__,
-                error=None if torch.cuda.is_available() else "CUDA unavailable")
+    available = bool(ctx.settings.cuda_devices) if ctx.settings.cuda_devices is not None else torch.cuda.is_available()
+    rocm = torch.version.hip is not None
+    cuda = dict(ok=available, backend="rocm" if rocm else "cuda",
+                version=torch.version.hip if rocm else torch.version.cuda, torch=torch.__version__,
+                error=None if available else ("ROCm unavailable" if rocm else "CUDA unavailable"))
     return dict(ffmpeg=ffmpeg, cuda=cuda)
 
 

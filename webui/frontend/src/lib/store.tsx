@@ -12,7 +12,7 @@ export type Pool = { models: LoadedModel[]; limits: { max_models: number; vram_l
 export type Gpu = { index: number; name: string; used: number; total: number; util: number | null };
 export type System = {
   gpus: Gpu[]; disk: { path: string; free: number; total: number; warn: boolean; threshold: number };
-  env: { ffmpeg: { ok: boolean; version: string | null; error: string | null }; cuda: { ok: boolean; version: string | null; torch: string; error: string | null } };
+  env: { ffmpeg: { ok: boolean; version: string | null; error: string | null }; cuda: { ok: boolean; backend?: string; version: string | null; torch: string; error: string | null } };
   pool: Pool; public: boolean; auth: boolean;
 };
 export type ModelMeta = { ok?: boolean; error?: string; num_speakers?: number; speakers?: Record<string, string>; inference_only?: boolean; step?: number | null; world_size?: number | null; train_config?: Record<string, any> };

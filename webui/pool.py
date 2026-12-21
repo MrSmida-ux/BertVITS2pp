@@ -373,14 +373,15 @@ class ModelPool:
     def default_device() -> str:
         import torch
 
-        if not torch.cuda.is_available():
+        devices = ctx.settings.cuda_devices
+        if devices == [] or not torch.cuda.is_available():
             return "cpu"
         from .system import gpus
 
         busy = ctx.tasks.busy_devices()
         stats = [g for g in gpus() if g["index"] not in busy] or gpus()
         if not stats:
-            return "cuda:0"
+            return f"cuda:{devices[0] if devices else 0}"
         return f"cuda:{max(stats, key=lambda g: g['total'] - g['used'])['index']}"
 
     def get(self, model_id: str, device: str | None = None) -> Loaded:
@@ -531,6 +532,8 @@ def normalize_device(device: str | None) -> str | None:
     import torch
 
     count = torch.cuda.device_count() if torch.cuda.is_available() else 0
+    if ctx.settings.cuda_devices is not None and int(device[5:]) not in ctx.settings.cuda_devices:
+        raise HTTPException(400, f"Device {device} cannot run this PyTorch build")
     if int(device[5:]) >= count:
         raise HTTPException(400, f"Device {device} is not available ({count} CUDA device(s) visible)")
     return device

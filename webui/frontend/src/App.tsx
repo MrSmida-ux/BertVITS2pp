@@ -179,7 +179,7 @@ function StatusBar() {
         <span className={`dot ${env.ffmpeg.ok ? "ok" : "bad"}`} /> FFmpeg {env.ffmpeg.version || "—"}
       </span>
       <span className="item" title={env.cuda.error || `torch ${env.cuda.torch}`}>
-        <span className={`dot ${env.cuda.ok ? "ok" : "bad"}`} /> CUDA {env.cuda.version || "—"}
+        <span className={`dot ${env.cuda.ok ? "ok" : "bad"}`} /> {env.cuda.backend === "rocm" ? "ROCm" : "CUDA"} {env.cuda.version || "—"}
       </span>
     </footer>
   );
